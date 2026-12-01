@@ -1,0 +1,670 @@
+<title>Strategy Lab</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* Layout: one tabbed workbench. Four games, each with a play area on top and the theory readout underneath. */
+:root{
+  --bg:#f2f5f7; --surface:#ffffff; --ink:#122029; --muted:#586775; --line:#d8e0e6; --bar:#dbe4ea;
+  --accent:#0b6b63; --accent-ink:#ffffff; --mark:#b45309; --mark-soft:#fdf0dc;
+  --rowc:#0b6b63; --colc:#6d4bd6; --good:#15803d; --bad:#b91c1c;
+  --display:"Space Grotesk","Inter",system-ui,sans-serif; --body:"Inter",system-ui,sans-serif; --mono:"JetBrains Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0e151b; --surface:#151e27; --ink:#e7edf2; --muted:#97a5b3; --line:#27333f; --bar:#243240;
+  --accent:#3dbdaf; --accent-ink:#04201d; --mark:#f0a54b; --mark-soft:#3a2a12;
+  --rowc:#3dbdaf; --colc:#a78bfa; --good:#4ade80; --bad:#f87171; color-scheme:dark;}}
+:root[data-theme="dark"]{
+  --bg:#0e151b; --surface:#151e27; --ink:#e7edf2; --muted:#97a5b3; --line:#27333f; --bar:#243240;
+  --accent:#3dbdaf; --accent-ink:#04201d; --mark:#f0a54b; --mark-soft:#3a2a12;
+  --rowc:#3dbdaf; --colc:#a78bfa; --good:#4ade80; --bad:#f87171; color-scheme:dark;}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.55;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:28px 56px}
+.wrap{max-width:1040px;margin:0 auto}
+h1,h2,h3{font-family:var(--display);margin:0;text-wrap:balance;letter-spacing:-.01em}
+h1{font-size:clamp(28px,5vw,40px);font-weight:700}
+h2{font-size:24px;font-weight:600}
+h3{font-size:16px;font-weight:600}
+p{margin:0}
+.lede{color:var(--muted);max-width:62ch;margin-top:8px}
+header{padding-bottom:20px}
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:0;border-bottom:1px solid var(--line);margin-bottom:28px}
+.tabs button{all:unset;cursor:pointer;padding:12px 10px 12px 0;border-bottom:3px solid transparent;margin-bottom:-1px;min-width:0}
+.tabs button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.tabs .tn{display:block;font-family:var(--display);font-weight:600;font-size:15px}
+.tabs .ts{display:block;font-size:12px;color:var(--muted)}
+.tabs button[aria-selected="true"]{border-bottom-color:var(--accent)}
+.tabs button[aria-selected="true"] .tn{color:var(--accent)}
+.tags{font-family:var(--mono);font-size:12px;color:var(--muted);margin-top:6px}
+.sec{display:flex;flex-direction:column;gap:22px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:18px}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.grow{flex:1 1 auto}
+.btn{all:unset;cursor:pointer;font-weight:600;font-size:14px;padding:9px 16px;border-radius:7px;background:var(--accent);color:var(--accent-ink);text-align:center}
+.btn.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
+.btn.ghost[aria-pressed="true"]{box-shadow:inset 0 0 0 2px var(--accent);color:var(--accent)}
+.btn:disabled,.btn[disabled]{opacity:.45;cursor:not-allowed}
+.btn.sm{padding:6px 11px;font-size:13px}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}
+input[type=number],select{font-family:var(--mono);font-size:14px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:6px 8px;min-width:0}
+input[type=number]{width:72px}
+select{font-family:var(--body);max-width:100%;width:100%}
+label.f{max-width:100%;min-width:0}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.muted{color:var(--muted)}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.small{font-size:13px}
+.kpis{display:flex;flex-wrap:wrap;gap:6px 28px}
+.kpi{display:flex;flex-direction:column}
+.kpi b{font-family:var(--mono);font-size:22px;font-weight:500;font-variant-numeric:tabular-nums}
+.kpi span{font-size:12px;color:var(--muted)}
+.bars{display:grid;gap:8px;margin:14px 0}
+.brow{display:grid;grid-template-columns:96px 1fr 44px;gap:10px;align-items:center;font-size:13px}
+.track{height:20px;background:var(--bar);border-radius:4px;overflow:hidden}
+.fill{height:100%;background:var(--muted);opacity:.55}
+.brow.win .fill{background:var(--accent);opacity:1}
+.brow.win .nm{font-weight:600;color:var(--accent)}
+.note{padding:12px 14px;border-left:3px solid var(--mark);background:var(--mark-soft);border-radius:0 6px 6px 0;font-size:14px}
+.ok{color:var(--good);font-weight:600}.no{color:var(--bad);font-weight:600}
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);font-size:14px;vertical-align:middle}
+th{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:600}
+td.num,th.num{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}
+table.mx{width:auto;min-width:0}
+table.mx td,table.mx th{border:1px solid var(--line);text-align:center}
+table.mx th.rl{text-align:left;text-transform:none;letter-spacing:0;font-size:13px;color:var(--ink)}
+td.cell{position:relative;padding:22px 10px 8px}
+td.cell .nef{display:none;position:absolute;top:3px;left:0;right:0;text-align:center;font-size:10px;letter-spacing:.08em;text-transform:uppercase;font-weight:700;color:var(--mark)}
+td.cell.ne{background:var(--mark-soft);box-shadow:inset 0 0 0 2px var(--mark)}
+td.cell.ne .nef{display:block}
+table.mx input{width:56px;text-align:center}
+.rc{color:var(--rowc)}.cc{color:var(--colc)}
+table.mx input.r{border-color:var(--rowc)}table.mx input.c{border-color:var(--colc)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:12px}
+.grid2>*{min-width:0}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-size:12px;padding:3px 9px;border-radius:99px;background:var(--bar);white-space:nowrap}
+.chip b{font-family:var(--mono);font-weight:500;color:var(--muted);margin-right:4px}
+.theory{font-size:14px}
+.theory summary{cursor:pointer;font-weight:600;font-family:var(--display);font-size:15px}
+.theory ul{margin:10px 0 0;padding-left:20px;color:var(--muted)}
+.theory li{margin:4px 0}
+.theory li b{color:var(--ink)}
+.pbar{height:10px;background:var(--bar);border-radius:3px;overflow:hidden;min-width:80px}
+.pbar i{display:block;height:100%;background:var(--accent)}
+.pbar.b i{background:var(--colc)}
+.steps{font-size:13px;color:var(--muted);margin:8px 0 0;padding-left:18px}
+@media (max-width:720px){
+  .grid2{grid-template-columns:1fr}
+  .tabs{grid-template-columns:1fr 1fr}
+  .tabs button{padding-right:6px}
+  .brow{grid-template-columns:74px 1fr 38px}
+}
+@media (prefers-reduced-motion:no-preference){.fill,.pbar i{transition:width .4s ease}}
+</style>
+
+<div class="wrap">
+<header>
+  <h1>Strategy Lab</h1>
+  <p class="lede">Four games from the strategic decision making syllabus. Play each one against computer opponents, then check your result against what the theory predicts.</p>
+</header>
+
+<nav class="tabs" role="tablist" aria-label="Games">
+  <button role="tab" id="t-auction" data-tab="auction"><span class="tn">Auction Room</span><span class="ts">Bayesian Nash equilibrium</span></button>
+  <button role="tab" id="t-matrix" data-tab="matrix"><span class="tn">Payoff Matrix</span><span class="ts">Nash equilibrium, repeated play</span></button>
+  <button role="tab" id="t-coalition" data-tab="coalition"><span class="tn">Coalition Split</span><span class="ts">Core, Shapley, Banzhaf</span></button>
+  <button role="tab" id="t-matching" data-tab="matching"><span class="tn">Placement Matching</span><span class="ts">Stable matching</span></button>
+</nav>
+
+<!-- ============ 1. AUCTION ============ -->
+<section id="p-auction" class="sec" role="tabpanel" aria-labelledby="t-auction">
+  <div>
+    <h2>Spectrum Auction Room</h2>
+    <p class="lede">You are a telecom operator bidding for a 5G spectrum block against three rivals. Each of you has a private valuation between ₹0 and ₹100 crore. Play 10 rounds in each format.</p>
+    <p class="tags">first-price · second-price (Vickrey) · bid shading · revenue equivalence</p>
+  </div>
+  <div class="card" id="auPlay"></div>
+  <details class="card theory" open>
+    <summary>What the theory predicts</summary>
+    <ul>
+      <li><b>Second-price auction:</b> bidding your true value is a dominant strategy. Bidding lower risks losing a profitable win, and bidding higher risks winning at a price above your value.</li>
+      <li><b>First-price auction:</b> with n bidders and values drawn uniformly, the symmetric Bayesian Nash equilibrium is to bid (n−1)/n of your value. With 4 bidders that is 75%. This is bid shading.</li>
+      <li><b>Revenue equivalence:</b> both formats give the seller the same expected revenue when bidders are risk neutral. Play both and compare the averages in the summary. With only 10 rounds the numbers will be noisy.</li>
+      <li>The rivals in this game play the equilibrium strategy. Your best response to equilibrium play is the equilibrium bid, so the "Equilibrium bidder" score is the benchmark to beat.</li>
+    </ul>
+  </details>
+</section>
+
+<!-- ============ 2. MATRIX ============ -->
+<section id="p-matrix" class="sec" role="tabpanel" aria-labelledby="t-matrix" hidden>
+  <div>
+    <h2>Payoff Matrix Lab</h2>
+    <p class="lede">Pick a classic game or edit any payoff. The lab finds pure and mixed Nash equilibria and dominant strategies. Then play the same game repeatedly against an opponent with a fixed strategy.</p>
+    <p class="tags">Nash equilibrium · dominance · mixed strategies · repeated games · tit-for-tat · grim trigger</p>
+  </div>
+  <div class="card">
+    <div class="row" style="margin-bottom:14px">
+      <label class="f">Game
+        <select id="mxPreset"></select>
+      </label>
+      <p class="small muted grow" id="mxAbout"></p>
+    </div>
+    <div class="tw"><table class="mx" id="mxTable"></table></div>
+    <p class="small muted" style="margin-top:10px"><span class="rc">First number: <span id="mxRn"></span></span> · <span class="cc">second number: <span id="mxCn"></span></span>. Edit any number and the analysis updates.</p>
+  </div>
+  <div class="card" id="mxAnalysis"></div>
+  <div class="card" id="rpPlay"></div>
+</section>
+
+<!-- ============ 3. COALITION ============ -->
+<section id="p-coalition" class="sec" role="tabpanel" aria-labelledby="t-coalition" hidden>
+  <div>
+    <h2>Coalition Split</h2>
+    <p class="lede">Three firms can cooperate and share the gains. Set what each coalition can earn, then propose a split. The lab tells you whether any group would walk away, and what a fair split looks like under Shapley.</p>
+    <p class="tags">characteristic function · core · blocking coalitions · Shapley value · Banzhaf power index</p>
+  </div>
+  <div class="card">
+    <div class="row" style="margin-bottom:14px">
+      <span class="small muted">Example:</span>
+      <button class="btn ghost sm" data-cpre="tower" aria-pressed="true">Tower sharing</button>
+      <button class="btn ghost sm" data-cpre="glove" aria-pressed="false">Glove market</button>
+      <button class="btn ghost sm" data-cpre="maj" aria-pressed="false">Majority game</button>
+    </div>
+    <p class="small muted" id="cAbout" style="margin-bottom:14px"></p>
+    <h3 style="margin-bottom:8px">What each coalition earns (₹ crore)</h3>
+    <div class="grid3" id="cV"></div>
+  </div>
+  <div class="grid2">
+    <div class="card">
+      <h3 style="margin-bottom:8px">Your proposed split</h3>
+      <div class="grid3" id="cX"></div>
+      <div class="row" style="margin-top:12px"><button class="btn sm" id="cShap">Use Shapley split</button><span class="small muted" id="cSum"></span></div>
+      <div id="cVerdict" style="margin-top:14px"></div>
+    </div>
+    <div class="card">
+      <h3 style="margin-bottom:8px">Shapley value</h3>
+      <p class="small muted" style="margin-bottom:8px">Average marginal contribution over all 6 orders in which the firms could join.</p>
+      <div class="tw" id="cShapTbl"></div>
+    </div>
+  </div>
+  <div class="card" id="cCore"></div>
+  <div class="card">
+    <h3>Voting power in a board</h3>
+    <p class="small muted" style="margin:4px 0 12px">Weight is not power. Enter shareholdings and the voting quota. Banzhaf counts how often a player is the swing vote. Shapley-Shubik counts how often a player is pivotal as a coalition forms in random order.</p>
+    <div class="row" id="vInputs" style="margin-bottom:12px"></div>
+    <div class="tw" id="vOut"></div>
+  </div>
+  <details class="card theory" open>
+    <summary>What the theory predicts</summary>
+    <ul>
+      <li><b>Core:</b> a split is in the core if no coalition can do better on its own. The core can be empty (try the majority game) or can give almost everything to one player (the glove market).</li>
+      <li><b>Shapley value:</b> a fair split from three axioms: efficiency, symmetry and the dummy player rule. It always exists and is unique, but it is not always in the core.</li>
+      <li><b>Banzhaf vs Shapley-Shubik:</b> two ways to measure voting power. A player with a small share can hold a large share of power if they are often pivotal.</li>
+    </ul>
+  </details>
+</section>
+
+<!-- ============ 4. MATCHING ============ -->
+<section id="p-matching" class="sec" role="tabpanel" aria-labelledby="t-matching" hidden>
+  <div>
+    <h2>Placement Matching</h2>
+    <p class="lede">Four students and four firms each rank the other side. Build a matching, then see whether any student and firm would break away together. Finally run the Gale-Shapley algorithm from either side.</p>
+    <p class="tags">stable matching · blocking pairs · deferred acceptance · proposer-optimality</p>
+  </div>
+  <div class="card">
+    <div class="row" style="margin-bottom:12px">
+      <h3 class="grow">Preference lists (most preferred first)</h3>
+      <button class="btn ghost sm" id="mRand">Randomise</button>
+      <button class="btn ghost sm" id="mReset">Reset example</button>
+    </div>
+    <div class="grid2"><div id="mPrefS"></div><div id="mPrefF"></div></div>
+  </div>
+  <div class="card">
+    <h3 style="margin-bottom:10px">Your matching</h3>
+    <div class="grid3" id="mPick"></div>
+    <div class="row" style="margin-top:12px"><button class="btn" id="mCheck">Check stability</button></div>
+    <div id="mVerdict" style="margin-top:14px"></div>
+  </div>
+  <div class="card">
+    <h3 style="margin-bottom:10px">Gale-Shapley deferred acceptance</h3>
+    <div class="row"><button class="btn ghost sm" data-gs="s">Students propose</button><button class="btn ghost sm" data-gs="f">Firms propose</button></div>
+    <div id="mGS" style="margin-top:12px"></div>
+  </div>
+  <details class="card theory" open>
+    <summary>What the theory predicts</summary>
+    <ul>
+      <li><b>Stability:</b> a matching is stable when no student and firm both prefer each other to their current partners. Such a pair is a blocking pair.</li>
+      <li><b>Gale-Shapley:</b> always produces a stable matching. The side that proposes gets its best stable partner, and the other side gets its worst. In the example list, the two runs give different stable matchings.</li>
+      <li><b>Strategy:</b> proposers cannot gain by lying about preferences. The receiving side sometimes can.</li>
+    </ul>
+  </details>
+</section>
+</div>
+
+<script>
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const rnd=n=>Math.floor(Math.random()*n);
+const fx=x=>Number.isInteger(x)?String(x):(Math.round(x*100)/100).toString();
+const num=v=>{const x=parseFloat(v);return isNaN(x)?0:x};
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+function perms(a){if(a.length<=1)return[a];const o=[];a.forEach((x,i)=>perms(a.slice(0,i).concat(a.slice(i+1))).forEach(p=>o.push([x,...p])));return o}
+
+/* ---------- tabs ---------- */
+const TABS=['auction','matrix','coalition','matching'];
+function showTab(t){
+  if(!TABS.includes(t))t='auction';
+  TABS.forEach(k=>{$('#p-'+k).hidden=k!==t;$('#t-'+k).setAttribute('aria-selected',String(k===t))});
+}
+$$('.tabs button').forEach(b=>b.addEventListener('click',()=>{location.hash=b.dataset.tab;showTab(b.dataset.tab)}));
+window.addEventListener('hashchange',()=>showTab(location.hash.slice(1)));
+
+/* ================= 1. AUCTION ================= */
+const AU={fmt:'first',round:1,max:10,you:0,eq:0,v:0,opp:[],res:null,done:false,bid:0,
+  stats:{first:{rev:0,n:0},second:{rev:0,n:0}}};
+function auNew(){AU.v=20+rnd(81);AU.opp=[0,0,0].map(()=>rnd(101));AU.res=null;AU.bid=AU.v}
+function auReset(){AU.round=1;AU.you=0;AU.eq=0;AU.done=false;auNew()}
+function auSubmit(){
+  const first=AU.fmt==='first';
+  const nb=AU.opp.map(v=>first?Math.round(v*0.75):v);
+  const maxO=Math.max(...nb);
+  const bid=AU.bid;
+  const win=bid>maxO;
+  const all=[bid,...nb].sort((a,b)=>b-a);
+  const price=first?all[0]:all[1];
+  const pay=win?AU.v-(first?bid:maxO):0;
+  const eb=first?Math.round(AU.v*0.75):AU.v;
+  const eqWin=eb>maxO;
+  const eqPay=eqWin?AU.v-(first?eb:maxO):0;
+  AU.res={bid,nb,win,pay,eb,eqPay,price};
+  AU.you+=pay;AU.eq+=eqPay;
+  AU.stats[AU.fmt].rev+=price;AU.stats[AU.fmt].n++;
+  auRender();
+}
+function auNext(){
+  if(AU.round>=AU.max){AU.done=true}else{AU.round++;auNew()}
+  auRender();
+}
+function auRender(){
+  const el=$('#auPlay');
+  const first=AU.fmt==='first';
+  const fmtBtns=`<div class="row" style="margin-bottom:14px">
+    <span class="small muted">Format:</span>
+    <button class="btn ghost sm" data-fmt="first" aria-pressed="${first}">First-price sealed bid</button>
+    <button class="btn ghost sm" data-fmt="second" aria-pressed="${!first}">Second-price (Vickrey)</button>
+  </div>`;
+  const rule=first?'The highest bid wins and pays its own bid.':'The highest bid wins and pays the second-highest bid.';
+  const score=`<div class="kpis" style="margin-bottom:6px">
+    <div class="kpi"><b>${Math.min(AU.round,AU.max)}/${AU.max}</b><span>Round</span></div>
+    <div class="kpi"><b>₹${fx(AU.you)} cr</b><span>Your profit</span></div>
+    <div class="kpi"><b>₹${fx(AU.eq)} cr</b><span>Equilibrium bidder, same draws</span></div>
+  </div>`;
+  if(AU.done){
+    const f=AU.stats.first,s=AU.stats.second;
+    const avg=o=>o.n?'₹'+fx(o.rev/o.n)+' cr':'not played yet';
+    const diff=AU.you-AU.eq;
+    el.innerHTML=fmtBtns+score+`
+      <div class="note" style="margin:14px 0">You finished with ₹${fx(AU.you)} cr. A bidder using the equilibrium bid on the same value and rival draws would have earned ₹${fx(AU.eq)} cr${diff>0?', so you beat the benchmark by luck of the draws or by exploiting rounding.':diff<0?`, so deviating from equilibrium cost you ₹${fx(-diff)} cr.`:'. You matched equilibrium play.'}</div>
+      <h3>Average seller revenue per round</h3>
+      <div class="tw"><table><tbody>
+        <tr><td>First-price</td><td class="num">${avg(f)}</td><td class="muted small">${f.n} rounds</td></tr>
+        <tr><td>Second-price</td><td class="num">${avg(s)}</td><td class="muted small">${s.n} rounds</td></tr>
+      </tbody></table></div>
+      <p class="small muted" style="margin-top:8px">Revenue equivalence says these converge in expectation. Play the other format to compare.</p>
+      <div class="row" style="margin-top:14px"><button class="btn" data-au="again">Play 10 more rounds</button></div>`;
+    return;
+  }
+  if(!AU.res){
+    el.innerHTML=fmtBtns+score+`
+      <p class="small muted" style="margin:6px 0 14px">${rule} Rivals have private values you cannot see.</p>
+      <div class="card" style="background:var(--bg)">
+        <div class="kpi"><b>₹${AU.v} cr</b><span>Your private value for the licence</span></div>
+        <label class="f" style="margin-top:14px">Your sealed bid: <b class="mono" id="auBidOut" style="color:var(--ink);font-size:16px">₹${AU.bid} cr</b>
+          <input type="range" id="auBid" min="0" max="100" step="1" value="${AU.bid}">
+        </label>
+        <div class="row" style="margin-top:14px"><button class="btn" data-au="submit">Submit bid</button>
+        <span class="small muted">Profit if you win = value − price paid.</span></div>
+      </div>`;
+    return;
+  }
+  const r=AU.res;
+  const names=['You','Rival 1','Rival 2','Rival 3'];
+  const bids=[r.bid,...r.nb];
+  const top=Math.max(...bids);
+  const winIdx=r.win?0:bids.indexOf(top,1);
+  const bars=bids.map((b,i)=>`<div class="brow ${i===winIdx?'win':''}"><span class="nm">${names[i]}</span><div class="track"><div class="fill" style="width:${b}%"></div></div><span class="mono">${b}</span></div>`).join('');
+  const msg=r.win?`<span class="ok">You won</span> and paid ₹${first?r.bid:r.price} cr. Profit: ₹${AU.v} − ₹${first?r.bid:r.price} = <b>₹${r.pay} cr</b>.`:`<span class="no">You lost</span>. Profit: ₹0.`;
+  const lesson=first?`In a first-price auction the equilibrium bid is 75% of value: ₹${r.eb} cr here. You bid ₹${r.bid} cr (${AU.v?Math.round(r.bid/AU.v*100):0}% of value). Equilibrium bidding would have earned ₹${r.eqPay} cr this round.`:`In a second-price auction bidding your value (₹${r.eb} cr) is a dominant strategy. You bid ₹${r.bid} cr (${AU.v?Math.round(r.bid/AU.v*100):0}% of value). Truthful bidding would have earned ₹${r.eqPay} cr this round.`;
+  el.innerHTML=fmtBtns+score+`
+    <p class="small muted" style="margin-top:8px">Your value was ₹${AU.v} cr. Bars show each sealed bid in ₹ crore.</p>
+    <div class="bars">${bars}</div>
+    <p>${msg}</p>
+    <div class="note" style="margin:12px 0">${lesson}</div>
+    <button class="btn" data-au="next">${AU.round>=AU.max?'See summary':'Next round'}</button>`;
+}
+$('#auPlay').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.fmt){AU.fmt=b.dataset.fmt;auReset();auRender()}
+  else if(b.dataset.au==='submit')auSubmit();
+  else if(b.dataset.au==='next')auNext();
+  else if(b.dataset.au==='again'){auReset();auRender()}
+});
+$('#auPlay').addEventListener('input',e=>{
+  if(e.target.id==='auBid'){AU.bid=parseInt(e.target.value,10);$('#auBidOut').textContent='₹'+AU.bid+' cr'}
+});
+auReset();auRender();
+
+/* ================= 2. PAYOFF MATRIX ================= */
+const PRE={
+  pd:{name:"Fare war (Prisoner's Dilemma)",rn:'Airline A',cn:'Airline B',rows:['Hold fares','Cut fares'],cols:['Hold fares','Cut fares'],
+    p:[[[3,3],[0,5]],[[5,0],[1,1]]],about:'Two airlines on one route. Both do best if they hold fares, but each is tempted to undercut.'},
+  bos:{name:'Standards war (Battle of the Sexes)',rn:'Firm A',cn:'Firm B',rows:['Standard X','Standard Y'],cols:['Standard X','Standard Y'],
+    p:[[[3,2],[0,0]],[[0,0],[2,3]]],about:'Two firms must adopt a compatible standard. Each prefers its own, but a mismatch is worst for both.'},
+  stag:{name:'Joint R&D (Stag Hunt)',rn:'Firm A',cn:'Firm B',rows:['Invest jointly','Go it alone'],cols:['Invest jointly','Go it alone'],
+    p:[[[4,4],[0,3]],[[3,0],[3,3]]],about:'A big payoff needs both firms to commit. Going alone is safe but smaller.'},
+  entry:{name:'Market entry (Chicken)',rn:'Entrant 1',cn:'Entrant 2',rows:['Enter','Stay out'],cols:['Enter','Stay out'],
+    p:[[[-2,-2],[4,0]],[[0,4],[1,1]]],about:'The market fits one new player. If both enter, both lose money.'},
+  price:{name:'Price setting (3×3)',rn:'Firm A',cn:'Firm B',rows:['Low price','Mid price','High price'],cols:['Low price','Mid price','High price'],
+    p:[[[2,2],[5,1],[6,0]],[[1,5],[4,4],[7,2]],[[0,6],[2,7],[6,6]]],about:'Each firm picks a price tier. Mid and High look attractive, but Low price is each firm\'s best reply to Low.'}
+};
+const MX={key:'pd',p:null,rows:null,cols:null,rn:'',cn:''};
+function mxLoad(k){
+  const g=PRE[k];MX.key=k;MX.p=JSON.parse(JSON.stringify(g.p));MX.rows=g.rows;MX.cols=g.cols;MX.rn=g.rn;MX.cn=g.cn;
+  $('#mxAbout').textContent=g.about;$('#mxRn').textContent=g.rn;$('#mxCn').textContent=g.cn;
+  const t=$('#mxTable');
+  t.innerHTML=`<thead><tr><th class="rl"><span class="rc">${g.rn}</span> ↓ &nbsp; <span class="cc">${g.cn}</span> →</th>${g.cols.map(c=>`<th class="rl">${c}</th>`).join('')}</tr></thead><tbody>`+
+   g.rows.map((rl,r)=>`<tr><th class="rl">${rl}</th>${g.cols.map((c,j)=>`<td class="cell" data-r="${r}" data-c="${j}"><span class="nef">Nash</span><input type="number" step="1" class="r" data-r="${r}" data-c="${j}" data-k="0" value="${MX.p[r][j][0]}" aria-label="${g.rn} payoff, ${rl} vs ${c}"> <input type="number" step="1" class="c" data-r="${r}" data-c="${j}" data-k="1" value="${MX.p[r][j][1]}" aria-label="${g.cn} payoff, ${rl} vs ${c}"></td>`).join('')}</tr>`).join('')+'</tbody>';
+  mxAnalyse();rpReset();
+}
+function pureNE(p){
+  const R=p.length,C=p[0].length,out=[];
+  for(let r=0;r<R;r++)for(let c=0;c<C;c++){
+    let ok=true;
+    for(let r2=0;r2<R;r2++)if(p[r2][c][0]>p[r][c][0])ok=false;
+    for(let c2=0;c2<C;c2++)if(p[r][c2][1]>p[r][c][1])ok=false;
+    if(ok)out.push([r,c]);
+  }
+  return out;
+}
+function domRow(p){
+  for(let i=0;i<p.length;i++){
+    let ok=true;
+    for(let i2=0;i2<p.length;i2++){if(i2===i)continue;for(let c=0;c<p[0].length;c++)if(!(p[i][c][0]>p[i2][c][0]))ok=false}
+    if(ok)return i;
+  }return -1;
+}
+function domCol(p){
+  for(let j=0;j<p[0].length;j++){
+    let ok=true;
+    for(let j2=0;j2<p[0].length;j2++){if(j2===j)continue;for(let r=0;r<p.length;r++)if(!(p[r][j][1]>p[r][j2][1]))ok=false}
+    if(ok)return j;
+  }return -1;
+}
+function mixed2(p){
+  if(p.length!==2||p[0].length!==2)return null;
+  const a=(r,c)=>p[r][c][0],b=(r,c)=>p[r][c][1];
+  const dq=a(0,0)-a(0,1)-a(1,0)+a(1,1),dp=b(0,0)-b(1,0)-b(0,1)+b(1,1);
+  if(dq===0||dp===0)return null;
+  const q=(a(1,1)-a(0,1))/dq;   // prob column plays col 0
+  const pr=(b(1,1)-b(1,0))/dp;  // prob row plays row 0
+  if(!(q>0&&q<1&&pr>0&&pr<1))return null;
+  return{p:pr,q,ra:q*a(0,0)+(1-q)*a(0,1),cb:pr*b(0,0)+(1-pr)*b(1,0)};
+}
+function mxAnalyse(){
+  const p=MX.p,ne=pureNE(p);
+  $$('#mxTable td.cell').forEach(td=>td.classList.toggle('ne',ne.some(([r,c])=>r===+td.dataset.r&&c===+td.dataset.c)));
+  const dr=domRow(p),dc=domCol(p),mx=mixed2(p);
+  let h='<h3 style="margin-bottom:10px">Analysis</h3><div class="sec" style="gap:12px">';
+  if(ne.length){
+    h+=`<p><b>Pure Nash equilibria:</b> ${ne.map(([r,c])=>`<span class="chip">${MX.rows[r]} / ${MX.cols[c]} <b style="margin:0 0 0 6px">${p[r][c][0]}, ${p[r][c][1]}</b></span>`).join(' ')}</p>`;
+  }else h+='<p><b>Pure Nash equilibria:</b> none. Look for a mixed equilibrium.</p>';
+  h+=`<p><b>Dominant strategies:</b> ${MX.rn}: ${dr>=0?MX.rows[dr]:'none'} · ${MX.cn}: ${dc>=0?MX.cols[dc]:'none'}</p>`;
+  if(mx)h+=`<p><b>Mixed equilibrium:</b> ${MX.rn} plays ${MX.rows[0]} with probability ${(mx.p*100).toFixed(0)}%, ${MX.cn} plays ${MX.cols[0]} with probability ${(mx.q*100).toFixed(0)}%. Expected payoffs: ${fx(mx.ra)} and ${fx(mx.cb)}.</p>`;
+  else if(p.length===2&&p[0].length===2)h+='<p><b>Mixed equilibrium:</b> no interior mixed equilibrium.</p>';
+  if(ne.length){
+    const [r0,c0]=ne[0];
+    const better=[];
+    p.forEach((row,r)=>row.forEach((cell,c)=>{if(cell[0]>p[r0][c0][0]&&cell[1]>p[r0][c0][1])better.push(`${MX.rows[r]} / ${MX.cols[c]} (${cell[0]}, ${cell[1]})`)}));
+    if(better.length)h+=`<div class="note">The equilibrium ${MX.rows[r0]} / ${MX.cols[c0]} gives (${p[r0][c0][0]}, ${p[r0][c0][1]}), but both players would be strictly better off at ${better.join(' or ')}. Individual rationality does not give a collectively good outcome here.</div>`;
+  }
+  h+='</div>';
+  $('#mxAnalysis').innerHTML=h;
+}
+$('#mxTable').addEventListener('input',e=>{
+  const t=e.target;if(!t.matches('input'))return;
+  MX.p[+t.dataset.r][+t.dataset.c][+t.dataset.k]=num(t.value);
+  mxAnalyse();rpReset();
+});
+$('#mxPreset').innerHTML=Object.entries(PRE).map(([k,g])=>`<option value="${k}">${g.name}</option>`).join('');
+$('#mxPreset').addEventListener('change',e=>mxLoad(e.target.value));
+
+/* ---- repeated play ---- */
+const RP={n:10,hist:[],strat:'tft'};
+const STRATS=()=>[
+  ['tft','Mirrors your last move (tit-for-tat)'],
+  ['grim','Grim trigger: cooperates until you deviate, then never forgives'],
+  ['first','Always plays '+MX.cols[0]],
+  ['last','Always plays '+MX.cols[MX.cols.length-1]],
+  ['rand','Random'],
+  ['br','Best-replies to your last move']
+];
+function rpReset(){RP.hist=[];rpRender()}
+function rpOpp(){
+  const h=RP.hist,n=MX.cols.length,last=h.length?h[h.length-1].y:null;
+  switch(RP.strat){
+    case 'tft':return last===null?0:Math.min(last,n-1);
+    case 'grim':return h.some(x=>x.y!==0)?n-1:0;
+    case 'first':return 0;
+    case 'last':return n-1;
+    case 'rand':return rnd(n);
+    case 'br':{if(last===null)return 0;let best=0;MX.p[last].forEach((c,j)=>{if(c[1]>MX.p[last][best][1])best=j});return best}
+  }
+  return 0;
+}
+function rpMove(y){
+  if(RP.hist.length>=RP.n)return;
+  const o=rpOpp(),cell=MX.p[y][o];
+  RP.hist.push({y,o,py:cell[0],po:cell[1]});
+  rpRender();
+}
+function rpRender(){
+  const el=$('#rpPlay');
+  const done=RP.hist.length>=RP.n;
+  const ty=RP.hist.reduce((s,x)=>s+x.py,0),to=RP.hist.reduce((s,x)=>s+x.po,0);
+  const ne=pureNE(MX.p);
+  let h=`<h3>Play it repeatedly</h3>
+  <p class="small muted" style="margin:4px 0 12px">You are ${MX.rn}. The computer is ${MX.cn} with a fixed strategy. ${RP.n} rounds, payoffs add up.</p>
+  <div class="row" style="margin-bottom:12px"><label class="f">Opponent strategy<select id="rpStrat">${STRATS().map(([k,t])=>`<option value="${k}" ${k===RP.strat?'selected':''}>${t}</option>`).join('')}</select></label></div>
+  <div class="kpis" style="margin-bottom:12px"><div class="kpi"><b>${RP.hist.length}/${RP.n}</b><span>Round</span></div><div class="kpi"><b class="rc">${ty}</b><span>You</span></div><div class="kpi"><b class="cc">${to}</b><span>Opponent</span></div></div>`;
+  if(!done)h+=`<div class="row">${MX.rows.map((r,i)=>`<button class="btn" data-rp="${i}">${r}</button>`).join('')}</div>`;
+  if(RP.hist.length)h+=`<div class="tw" style="margin-top:14px"><table><thead><tr><th>Round</th><th>You</th><th>Opponent</th><th class="num">You</th><th class="num">Opp.</th></tr></thead><tbody>${RP.hist.map((x,i)=>`<tr><td>${i+1}</td><td>${MX.rows[x.y]}</td><td>${MX.cols[x.o]}</td><td class="num rc">${x.py}</td><td class="num cc">${x.po}</td></tr>`).join('')}</tbody></table></div>`;
+  if(done){
+    h+=`<div class="note" style="margin-top:14px">You scored ${ty} against ${to}.`;
+    if(ne.length){const [r,c]=ne[0];h+=` If both players had played the one-shot Nash equilibrium (${MX.rows[r]} / ${MX.cols[c]}) every round, you would each score ${MX.p[r][c][0]*RP.n} and ${MX.p[r][c][1]*RP.n}.`}
+    h+=` In repeated games, strategies like tit-for-tat and grim trigger can sustain cooperation that the one-shot equilibrium cannot.</div>
+    <div class="row" style="margin-top:12px"><button class="btn" data-rp="reset">Play again</button></div>`;
+  }
+  el.innerHTML=h;
+}
+$('#rpPlay').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.rp==='reset')rpReset();else rpMove(+b.dataset.rp);
+});
+$('#rpPlay').addEventListener('change',e=>{if(e.target.id==='rpStrat'){RP.strat=e.target.value;rpReset()}});
+mxLoad('pd');
+
+/* ================= 3. COALITION ================= */
+const CPRE={
+  tower:{about:'Three telcos can share towers. Each earns a little alone, pairs save more, and all three together save the most.',
+    V:{A:10,B:10,C:10,AB:50,AC:60,BC:40,ABC:120}},
+  glove:{about:'A holds a left glove, B and C each hold a right glove. A pair is worth ₹100 cr, anything else is worth nothing.',
+    V:{A:0,B:0,C:0,AB:100,AC:100,BC:0,ABC:100}},
+  maj:{about:'Any two of the three firms can win the contract worth ₹100 cr and cut the third out.',
+    V:{A:0,B:0,C:0,AB:100,AC:100,BC:100,ABC:100}}
+};
+const PL=['A','B','C'];
+const CV={A:10,B:10,C:10,AB:50,AC:60,BC:40,ABC:120};
+let CX=[40,40,40];
+const val=a=>a.length?CV[a.slice().sort().join('')]:0;
+function shapley(){
+  const sh={A:0,B:0,C:0},rows=[];
+  perms(PL).forEach(o=>{
+    const m={};let pre=[];
+    o.forEach(i=>{m[i]=val(pre.concat(i))-val(pre);pre=pre.concat(i)});
+    PL.forEach(i=>sh[i]+=m[i]/6);
+    rows.push([o.join(' → '),m]);
+  });
+  return{sh,rows};
+}
+function shapSplit(){const {sh}=shapley();const x=PL.map(p=>Math.round(sh[p]*100)/100);x[2]=Math.round((CV.ABC-x[0]-x[1])*100)/100;return x}
+function findCore(){
+  const vN=CV.ABC;if(vN>3000||vN<0)return undefined;
+  for(let a=CV.A;a<=vN;a++)for(let b=CV.B;a+b<=vN;b++){
+    const c=vN-a-b;if(c<CV.C)continue;
+    if(a+b>=CV.AB&&a+c>=CV.AC&&b+c>=CV.BC)return[a,b,c];
+  }
+  return null;
+}
+function cBuild(){
+  $('#cV').innerHTML=['A','B','C','AB','AC','BC','ABC'].map(k=>`<label class="f">v(${k.split('').join(', ')})<input type="number" step="1" data-v="${k}" value="${CV[k]}"></label>`).join('');
+  $('#cX').innerHTML=PL.map((p,i)=>`<label class="f">Firm ${p} gets<input type="number" step="1" data-x="${i}" value="${CX[i]}"></label>`).join('');
+}
+function cCalc(){
+  const {sh,rows}=shapley();
+  $('#cShapTbl').innerHTML=`<table><thead><tr><th>Order</th>${PL.map(p=>`<th class="num">${p}</th>`).join('')}</tr></thead><tbody>${rows.map(([o,m])=>`<tr><td>${o}</td>${PL.map(p=>`<td class="num">${fx(m[p])}</td>`).join('')}</tr>`).join('')}<tr><th>Shapley</th>${PL.map(p=>`<th class="num" style="color:var(--accent);font-size:13px">${fx(sh[p])}</th>`).join('')}</tr></tbody></table>`;
+  const sum=CX.reduce((a,b)=>a+b,0),vN=CV.ABC,eps=1e-9;
+  $('#cSum').textContent=`Total ${fx(sum)} of ${fx(vN)} to share`;
+  let v='';
+  if(Math.abs(sum-vN)>eps){
+    v=`<div class="note">${sum<vN?`₹${fx(vN-sum)} cr is still unallocated.`:`The split exceeds the grand coalition's value by ₹${fx(sum-vN)} cr.`} Make the three shares add up to ${fx(vN)}.</div>`;
+  }else{
+    const subs=[['A',[0]],['B',[1]],['C',[2]],['AB',[0,1]],['AC',[0,2]],['BC',[1,2]]];
+    const blocks=subs.filter(([k,ix])=>ix.reduce((s,i)=>s+CX[i],0)<CV[k]-eps).map(([k,ix])=>[k,CV[k]-ix.reduce((s,i)=>s+CX[i],0)]);
+    if(!blocks.length)v='<p class="ok">In the core.</p><p class="small muted" style="margin-top:4px">No firm or group can earn more by leaving. This split is stable.</p>';
+    else v=`<p class="no">Not stable.</p><p class="small" style="margin-top:4px">${blocks.map(([k,s])=>`Firms ${k.split('').join(' and ')} can earn ₹${fx(s)} cr more on their own.`).join('<br>')}</p>`;
+    const inCore=!blocks.length;
+    const shInCore=subs.every(([k,ix])=>ix.reduce((s,i)=>s+sh[PL[i]],0)>=CV[k]-eps)&&Math.abs(PL.reduce((s,p)=>s+sh[p],0)-vN)<eps;
+    v+=`<p class="small muted" style="margin-top:8px">Distance from the Shapley split: ${PL.map((p,i)=>`${p} ${CX[i]-sh[p]>=0?'+':''}${fx(CX[i]-sh[p])}`).join(', ')}.</p>`;
+  }
+  $('#cVerdict').innerHTML=v;
+  const core=findCore();
+  const shInCore=(()=>{const eps=1e-9;const s=k=>k.split('').reduce((t,p)=>t+sh[p],0);return ['A','B','C','AB','AC','BC'].every(k=>s(k)>=CV[k]-eps)})();
+  let c='<h3>Is there a stable split at all?</h3><p style="margin-top:6px">';
+  if(core===undefined)c+='Values are too large for the quick search. Use smaller numbers.';
+  else if(core===null)c+='<span class="no">The core is empty.</span> Whatever split you propose, some group can do better by leaving. Cooperation needs something beyond pure value sharing, such as commitment or side rules.';
+  else c+=`<span class="ok">The core is not empty.</span> For example, A gets ${core[0]}, B gets ${core[1]}, C gets ${core[2]}. The Shapley split ${shInCore?'is':'is not'} in the core here.`;
+  c+='</p>';
+  $('#cCore').innerHTML=c;
+}
+$('#cV').addEventListener('input',e=>{const k=e.target.dataset.v;if(!k)return;CV[k]=num(e.target.value);cCalc()});
+$('#cX').addEventListener('input',e=>{const i=e.target.dataset.x;if(i===undefined)return;CX[+i]=num(e.target.value);cCalc()});
+$('#cShap').addEventListener('click',()=>{CX=shapSplit();$$('#cX input').forEach((inp,i)=>inp.value=CX[i]);cCalc()});
+$$('[data-cpre]').forEach(b=>b.addEventListener('click',()=>{
+  const k=b.dataset.cpre;Object.assign(CV,CPRE[k].V);
+  $$('[data-cpre]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
+  $('#cAbout').textContent=CPRE[k].about;
+  CX=shapSplit();
+  cBuild();cCalc();
+}));
+$('#cAbout').textContent=CPRE.tower.about;
+CX=shapSplit();
+cBuild();cCalc();
+
+/* ---- voting power ---- */
+const VN=['Promoter','Fund X','Fund Y','Retail'];
+const VW=[45,25,20,10];let VQ=51;
+function vBuild(){
+  $('#vInputs').innerHTML=VN.map((n,i)=>`<label class="f">${n} shares<input type="number" step="1" min="0" data-w="${i}" value="${VW[i]}"></label>`).join('')+`<label class="f">Quota to pass<input type="number" step="1" min="0" data-q="1" value="${VQ}"></label>`;
+}
+function vCalc(){
+  const n=VN.length,win=m=>{let s=0;for(let i=0;i<n;i++)if(m>>i&1)s+=VW[i];return s>=VQ};
+  const sw=Array(n).fill(0);
+  for(let m=0;m<1<<n;m++)if(win(m))for(let i=0;i<n;i++)if((m>>i&1)&&!win(m&~(1<<i)))sw[i]++;
+  const st=sw.reduce((a,b)=>a+b,0);
+  const ss=Array(n).fill(0),ps=perms([...Array(n).keys()]);
+  ps.forEach(o=>{let s=0;for(const i of o){s+=VW[i];if(s>=VQ){ss[i]++;break}}});
+  const sw0=VW.reduce((a,b)=>a+b,0);
+  const pct=x=>(x*100).toFixed(1)+'%';
+  $('#vOut').innerHTML=`<table><thead><tr><th>Player</th><th class="num">Weight</th><th class="num">Banzhaf</th><th class="num">Shapley-Shubik</th><th>Power</th></tr></thead><tbody>${VN.map((nm,i)=>{
+    const b=st?sw[i]/st:0,s=ss[i]/ps.length;
+    return`<tr><td>${nm}${sw[i]===0?' <span class="chip">dummy</span>':''}</td><td class="num">${sw0?pct(VW[i]/sw0):'-'}</td><td class="num">${pct(b)}</td><td class="num">${pct(s)}</td><td><div class="pbar"><i style="width:${s*100}%"></i></div></td></tr>`}).join('')}</tbody></table>${st===0?'<p class="small muted" style="margin-top:8px">No coalition can pass anything with this quota, or every player is always needed. Adjust the quota.</p>':''}`;
+}
+$('#vInputs').addEventListener('input',e=>{
+  if(e.target.dataset.w!==undefined)VW[+e.target.dataset.w]=Math.max(0,num(e.target.value));
+  else if(e.target.dataset.q)VQ=Math.max(0,num(e.target.value));
+  vCalc();
+});
+vBuild();vCalc();
+
+/* ================= 4. MATCHING ================= */
+const STU=['Asha','Ben','Chitra','Dev'],FIRM=['Consulting','FMCG','Banking','Tech'];
+const EX={s:[[0,1,2,3],[1,0,3,2],[2,3,0,1],[3,2,1,0]],f:[[3,2,1,0],[2,3,0,1],[1,0,3,2],[0,1,2,3]]};
+let MP=JSON.parse(JSON.stringify(EX));
+let MM=[-1,-1,-1,-1];
+function rank(list){const r=[];list.forEach((x,i)=>r[x]=i);return r}
+function mBuildPrefs(){
+  const tb=(names,lists,other,t)=>`<table><thead><tr><th>${t}</th><th>Ranking</th></tr></thead><tbody>${names.map((n,i)=>`<tr><td>${n}</td><td><div class="chips">${lists[i].map((x,k)=>`<span class="chip"><b>${k+1}</b>${other[x]}</span>`).join('')}</div></td></tr>`).join('')}</tbody></table>`;
+  $('#mPrefS').innerHTML=`<div class="tw">${tb(STU,MP.s,FIRM,'Student')}</div>`;
+  $('#mPrefF').innerHTML=`<div class="tw">${tb(FIRM,MP.f,STU,'Firm')}</div>`;
+}
+function mBuildPick(){
+  $('#mPick').innerHTML=STU.map((s,i)=>`<label class="f">${s} joins<select data-ms="${i}"><option value="-1">choose firm</option>${FIRM.map((f,j)=>`<option value="${j}" ${MM[i]===j?'selected':''}>${f}</option>`).join('')}</select></label>`).join('');
+  $('#mVerdict').innerHTML='';
+}
+function mStatus(m){
+  const rs=MP.s.map(rank),rf=MP.f.map(rank);
+  const owner={};m.forEach((f,s)=>owner[f]=s);
+  const blocks=[];
+  for(let s=0;s<4;s++)for(let f=0;f<4;f++){
+    if(m[s]===f)continue;
+    if(rs[s][f]<rs[s][m[s]]&&rf[f][s]<rf[f][owner[f]])blocks.push([s,f]);
+  }
+  return blocks;
+}
+function gs(prop,recv){
+  const n=prop.length,rr=recv.map(rank),next=Array(n).fill(0),held=Array(n).fill(-1),free=[...Array(n).keys()],log=[],pm=Array(n).fill(-1);
+  const pn=prop===MP.s?STU:FIRM,rn=prop===MP.s?FIRM:STU;
+  while(free.length){
+    const p=free.shift(),r=prop[p][next[p]++];
+    if(held[r]===-1){held[r]=p;pm[p]=r;log.push(`${pn[p]} proposes to ${rn[r]}. ${rn[r]} holds the offer.`)}
+    else if(rr[r][p]<rr[r][held[r]]){const old=held[r];pm[old]=-1;free.push(old);held[r]=p;pm[p]=r;log.push(`${pn[p]} proposes to ${rn[r]}. ${rn[r]} prefers ${pn[p]} and drops ${pn[old]}.`)}
+    else{free.push(p);log.push(`${pn[p]} proposes to ${rn[r]}. ${rn[r]} rejects.`)}
+  }
+  return{pm,log};
+}
+function studentMatch(side){
+  if(side==='s'){const r=gs(MP.s,MP.f);return{m:r.pm,log:r.log}}
+  const r=gs(MP.f,MP.s),m=Array(4).fill(-1);r.pm.forEach((s,f)=>m[s]=f);return{m,log:r.log};
+}
+$('#mPick').addEventListener('change',e=>{const i=e.target.dataset.ms;if(i===undefined)return;MM[+i]=parseInt(e.target.value,10)});
+$('#mCheck').addEventListener('click',()=>{
+  const el=$('#mVerdict');
+  if(MM.some(x=>x<0)){el.innerHTML='<div class="note">Choose a firm for every student.</div>';return}
+  if(new Set(MM).size<4){el.innerHTML='<div class="note">Each firm can hire only one student. Two students picked the same firm.</div>';return}
+  const b=mStatus(MM);
+  const so=studentMatch('s').m,fo=studentMatch('f').m;
+  const same=(a,c)=>a.every((x,i)=>x===c[i]);
+  let h='';
+  if(!b.length){
+    h='<p class="ok">Stable. No student and firm would both prefer each other.</p>';
+    h+=`<p class="small muted" style="margin-top:6px">${same(MM,so)&&same(MM,fo)?'This is the only stable matching.':same(MM,so)?'This is the student-optimal stable matching.':same(MM,fo)?'This is the firm-optimal stable matching.':'This is a stable matching between the two extremes.'}</p>`;
+  }else h=`<p class="no">Not stable. ${b.length} blocking pair${b.length>1?'s':''}:</p><ul class="small" style="margin:6px 0 0;padding-left:18px">${b.map(([s,f])=>`<li>${STU[s]} and ${FIRM[f]} each prefer the other to their current match.</li>`).join('')}</ul>`;
+  el.innerHTML=h;
+});
+$('#mRand').addEventListener('click',()=>{MP={s:STU.map(()=>shuffle([0,1,2,3])),f:FIRM.map(()=>shuffle([0,1,2,3]))};MM=[-1,-1,-1,-1];mBuildPrefs();mBuildPick();$('#mGS').innerHTML=''});
+$('#mReset').addEventListener('click',()=>{MP=JSON.parse(JSON.stringify(EX));MM=[-1,-1,-1,-1];mBuildPrefs();mBuildPick();$('#mGS').innerHTML=''});
+$$('[data-gs]').forEach(b=>b.addEventListener('click',()=>{
+  const side=b.dataset.gs,r=studentMatch(side),blocks=mStatus(r.m);
+  const sc=r.m.reduce((s,f,i)=>s+rank(MP.s[i])[f],0)/4+1,fc=FIRM.reduce((s,_,f)=>s+rank(MP.f[f])[r.m.indexOf(f)],0)/4+1;
+  $('#mGS').innerHTML=`<p><b>${side==='s'?'Students propose':'Firms propose'}:</b> ${r.m.map((f,s)=>`<span class="chip">${STU[s]} → ${FIRM[f]}</span>`).join(' ')}</p>
+  <p class="small muted" style="margin-top:6px">Average rank of partner: students ${sc.toFixed(2)}, firms ${fc.toFixed(2)} (1 is best). Blocking pairs: ${blocks.length}.</p>
+  <ol class="steps">${r.log.map(l=>`<li>${l}</li>`).join('')}</ol>`;
+}));
+mBuildPrefs();mBuildPick();
+
+showTab(location.hash.slice(1));
+</script>
